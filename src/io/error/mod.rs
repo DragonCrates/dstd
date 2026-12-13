@@ -29,6 +29,9 @@ use repr::Repr;
 /// Raw OS error type. `c_int` on Linux and `DWORD` on Windows
 pub type RawError = sys::RawError;
 
+/// Retrieves the last OS error
+///
+/// This is equivalent to calling `GetLastError()` on Windows or dereferencing `errno` on Unix platforms
 pub fn last_os_error() -> RawError {
     sys::last_os_error()
 }

@@ -3,7 +3,7 @@ pub use stdio::{Stdin, stdin, Stdout, stdout, Stderr, stderr};
 
 mod error;
 pub(crate) use error::{AiError, SimpleMessage, const_error};
-pub use error::{Result, Error, ErrorKind, RawError};
+pub use error::{Result, Error, ErrorKind, RawError, last_os_error};
 
 mod read;
 pub use read::Read;

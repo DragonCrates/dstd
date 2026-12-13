@@ -71,7 +71,7 @@ fn with_static_buffer(f: impl FnOnce(&mut String)) {
     static STATIC_BUFFER: Mutex<String> = Mutex::new(String::new());
     // Reentrant mutex can't be used here because it can't produce a mutable reference twice
     if let Some(mut guard) = STATIC_BUFFER.try_lock() {
-        f(&mut *guard);
+        f(&mut guard);
     } else {
         f(&mut String::new());
     }

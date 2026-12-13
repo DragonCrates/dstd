@@ -21,7 +21,6 @@ pub mod io;
 pub mod net;
 pub mod os_str;
 pub mod panic;
-pub mod path;
 pub mod prelude;
 pub mod process;
 pub mod rand;

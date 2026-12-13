@@ -41,6 +41,7 @@ pub fn strerror(errno: RawError) -> String {
 #[cfg_attr(any(target_os = "linux", target_os = "android"), allow(unreachable_patterns))]
 pub fn os_to_errorkind(os: RawError) -> ErrorKind {
     match os {
+        errno::ENOENT => ErrorKind::NotFound,
         errno::EINTR => ErrorKind::Interrupted,
         // EAGAIN and EWOULDBLOCK are the same thing
         errno::EAGAIN | errno::EWOULDBLOCK => ErrorKind::WouldBlock,
@@ -53,6 +54,6 @@ pub fn os_to_errorkind(os: RawError) -> ErrorKind {
 pub fn gai_strerror(code: c_int) -> String {
     unsafe {
         let ptr = libc::gai_strerror(code);
-        OsStr::from_ptr(ptr).to_utf8_lossy()
+        OsStr::from_ptr(ptr).to_utf8_lossy().into_owned()
     }
 }

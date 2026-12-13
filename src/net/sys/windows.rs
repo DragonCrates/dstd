@@ -8,7 +8,7 @@ use crate::sys::windows::winsock2::*;
 use crate::sys::addr::{sockaddr, SocketAddrExt};
 use crate::io::{self, Error, ErrorKind, AiError, Read, Write};
 use crate::net::AsRawSocket;
-use crate::os_str::OsStr;
+use crate::os_str::OsStrBuf;
 
 pub type RawSocket = SOCKET;
 
@@ -165,11 +165,10 @@ pub struct AddrInfo {
 }
 
 pub fn lookup_host(addr: &str, port: u16) -> io::Result<AddrInfo> {
-    let mut addrbuf = [0; 256];
-    let c_addr = OsStr::from_str_with(addr, &mut addrbuf).unwrap();
+    let addr_os = OsStrBuf::from_str(addr)?;
     let hints = ADDRINFOW::default();
     let mut result = ptr::null_mut();
-    let ret = unsafe { GetAddrInfoW(c_addr.as_ptr(), ptr::null(), &hints, &mut result) };
+    let ret = unsafe { GetAddrInfoW(addr_os.as_ptr(), ptr::null(), &hints, &mut result) };
     if ret != 0 { return Err(Error::new(ErrorKind::AddrInfo, AiError(ret))); }
     Ok(AddrInfo {
         first: result,

@@ -1,6 +1,6 @@
 //! Collection types
 //!
-//! Currently, only [`HashMap`] is provided here. If you need other types, consider using [`alloc::collections`]
+//! Currently, only [`HashMap`] is provided here. If you need other types, check [`alloc::collections`] instead
 
 extern crate alloc;
 

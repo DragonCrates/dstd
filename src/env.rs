@@ -3,7 +3,7 @@
 extern crate alloc;
 use alloc::string::{String, ToString};
 
-use crate::os_str::{OsStr, OsChar};
+use crate::os_str::{OsStr, OsStrBuf, OsChar};
 
 // TODO windows.rs unix.rs
 #[cfg(unix)]
@@ -46,6 +46,14 @@ pub struct Args {
 }
 
 /// Returns commandline arguments
+/// # Example
+/// ```
+/// # use dstd::println;
+/// use dstd::env;
+/// for arg in env::args() {
+///     println!("{arg}");
+/// }
+/// ```
 pub fn args() -> Args {
     Args { index: 0 }
 }
@@ -59,7 +67,7 @@ impl Iterator for Args {
         self.index += 1;
 
         let s = unsafe { OsStr::from_ptr(*ptr) };
-        Some(s.to_utf8().unwrap())
+        Some(s.to_utf8().unwrap().into_owned())
     }
 }
 
@@ -92,16 +100,16 @@ impl Iterator for Vars {
 
 /// Retrieves env var by name
 /// # Panics
-/// If variable name contains zeroes or if its value contains invalid unicode
+/// Function panics when variable's value contains invalid unicode
 pub fn var(name: &str) -> Option<String> {
-    let mut buf = [0; 256];
-    let name_os = OsStr::from_str_with(name, &mut buf).unwrap();
+    // Variables with '\0' inside the name never exist, so we return `None`
+    let name_os = OsStrBuf::from_str(name).ok()?;
 
     let ret = unsafe { getenv(name_os.as_ptr()) };
     if ret.is_null() { return None; }
 
     let ret_os = unsafe { OsStr::from_ptr(ret) };
-    let ret_str = ret_os.to_utf8().unwrap();
+    let ret_str = ret_os.to_utf8().unwrap().into_owned();
     Some(ret_str)
 }
 

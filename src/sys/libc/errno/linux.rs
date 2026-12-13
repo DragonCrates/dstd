@@ -1,6 +1,7 @@
 use core::ffi::c_int;
 
 // Linux errno
+pub const ENOENT: i32 = 2;
 pub const EINTR: i32 = 4;
 pub const EWOULDBLOCK: i32 = 11;
 pub const EAGAIN: i32 = EWOULDBLOCK;

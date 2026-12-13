@@ -5,7 +5,7 @@ use crate::sys::windows::fileapi::{CreateFileW, ReadFile, WriteFile, SetFilePoin
 use crate::sys::windows::handleapi::*;
 
 use super::OpenOptions;
-use crate::io::{self, Error, Read, Write, Seek, SeekFrom};
+use crate::io::{self, Error, SeekFrom};
 use crate::os_str::OsStr;
 
 pub type RawHandle = HANDLE;
@@ -77,10 +77,8 @@ impl File {
         if handle == INVALID_HANDLE_VALUE { return Err(Error::last_os_error()); }
         Ok(File { handle })
     }
-}
 
-impl Read for File {
-    fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+    pub fn read(&self, buf: &mut [u8]) -> io::Result<usize> {
         let mut nr: DWORD = 0;
         let ret = unsafe { ReadFile(
             self.handle, // hFile
@@ -92,10 +90,8 @@ impl Read for File {
         if ret == 0 { return Err(Error::last_os_error()); }
         Ok(nr as usize)
     }
-}
 
-impl Write for File {
-    fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
+    pub fn write(&self, buf: &[u8]) -> io::Result<usize> {
         let mut nw: DWORD = 0;
         let ret = unsafe { WriteFile(
             self.handle, // hFile
@@ -107,10 +103,8 @@ impl Write for File {
         if ret == 0 { return Err(Error::last_os_error()); }
         Ok(nw as usize)
     }
-}
 
-impl Seek for File {
-    fn seek(&mut self, pos: SeekFrom) -> io::Result<u64> {
+    pub fn seek(&self, pos: SeekFrom) -> io::Result<u64> {
         let (dist, method) = pos.to_flags();
         let mut new_file_pointer: i64 = 0;
         let ret = unsafe { SetFilePointerEx(
