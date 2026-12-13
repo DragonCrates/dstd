@@ -116,41 +116,30 @@ impl<T> BufReaderInner<Stack, T> {
 impl<B: BufTrait, T: Read> Read for BufReaderInner<B, T> {
     #[allow(clippy::len_zero)]
     fn read(&mut self, buf: &mut [u8]) -> Result<usize> {
-        let mut nw = 0;
-
         // Empty the buffer, if it had something
         if self.buf.len() > 0 {
-            if buf.len() <= self.buf.len() {
-                // buf is smaller than internal buffer
-                buf.copy_from_slice(&self.buf[..buf.len()]);
-                self.buf.consume(buf.len());
-                return Ok(buf.len());
-            } else {
-                // empty internal buffer
-                nw = self.buf.len();
-                buf[..nw].copy_from_slice(&self.buf);
-                self.buf.consume(nw);
-            }
+            let len = buf.len().min(self.buf.len());
+            buf[..len].copy_from_slice(&self.buf[..len]);
+            self.buf.consume(len);
+            return Ok(len);
         }
 
         // If the `len - nw` is more than half of our buffer, just read directly
-        if buf.len() - nw > self.buf.capacity() / 2 {
-            nw += self.io.read(&mut buf[nw..])?;
-            return Ok(nw);
+        if buf.len() > self.buf.capacity() / 2 {
+            return self.io.read(buf);
         }
 
         // Otherwise, fill the buffer again and copy from it
         self.fill_buf()?;
 
         if self.buf.is_empty() {
-            return Ok(nw);
+            return Ok(0);
         }
 
-        let buf_space = buf.len() - nw;
-        let to_write = buf_space.min(self.buf.len());
-        buf[nw..nw+to_write].copy_from_slice(&self.buf[..to_write]);
-        self.buf.consume(to_write);
-        Ok(nw + to_write)
+        let len = buf.len().min(self.buf.len());
+        buf[..len].copy_from_slice(&self.buf[..len]);
+        self.buf.consume(len);
+        Ok(len)
     }
 }
 
