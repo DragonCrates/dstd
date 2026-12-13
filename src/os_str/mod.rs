@@ -7,6 +7,7 @@ use core::mem;
 use core::ops::{Deref, Index};
 use core::str::Utf8Error;
 use core::num::NonZeroU8;
+use core::ops::Add;
 
 extern crate alloc;
 use alloc::string::FromUtf16Error;
@@ -407,6 +408,26 @@ impl OsString {
         // push
         self.inner.extend(s);
         self.inner.push(0);
+    }
+
+    /// Appends an [`OsStr`]. This operation is infallible
+    pub fn push_os_str(&mut self, s: &OsStr) {
+        // Remove nul
+        if let Some(zero) = self.inner.pop() {
+            debug_assert!(zero == 0, "corrupt OsString");
+        }
+
+        // Push
+        self.inner.extend(s.as_chars_with_nul());
+    }
+}
+
+impl Add<&OsStr> for OsString {
+    type Output = OsString;
+
+    fn add(mut self, s: &OsStr) -> OsString {
+        self.push_os_str(s);
+        self
     }
 }
 
