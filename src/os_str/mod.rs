@@ -226,15 +226,15 @@ impl Index<usize> for OsStr {
     }
 }
 
-impl PartialEq<str> for OsStr {
-    fn eq(&self, rhs: &str) -> bool {
-        sys::cmp_scalar(self.as_chars(), rhs) == Ordering::Equal
+impl PartialEq<&str> for OsStr {
+    fn eq(&self, rhs: &&str) -> bool {
+        sys::cmp_scalar(self.as_chars(), *rhs) == Ordering::Equal
     }
 }
 
-impl PartialOrd<str> for OsStr {
-    fn partial_cmp(&self, s: &str) -> Option<Ordering> {
-        Some(sys::cmp_scalar(self.as_chars(), s))
+impl PartialOrd<&str> for OsStr {
+    fn partial_cmp(&self, s: &&str) -> Option<Ordering> {
+        Some(sys::cmp_scalar(self.as_chars(), *s))
     }
 }
 
@@ -676,6 +676,18 @@ impl fmt::Debug for OsStrBuf {
 impl fmt::Display for OsStrBuf {
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
         self.as_os_str().fmt(f)
+    }
+}
+
+impl PartialEq<&str> for OsStrBuf {
+    fn eq(&self, rhs: &&str) -> bool {
+        self.as_os_str().eq(rhs)
+    }
+}
+
+impl PartialOrd<&str> for OsStrBuf {
+    fn partial_cmp(&self, s: &&str) -> Option<Ordering> {
+        self.as_os_str().partial_cmp(s)
     }
 }
 
