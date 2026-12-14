@@ -4,7 +4,7 @@ use crate::sys::windows::minwindef::*;
 use crate::sys::windows::fileapi::{CreateFileW, ReadFile, WriteFile, SetFilePointerEx};
 use crate::sys::windows::handleapi::*;
 
-use super::OpenOptions;
+use super::{OpenOptions, Metadata, DirEntry};
 use crate::io::{self, Error, SeekFrom};
 use crate::os_str::OsStr;
 
@@ -78,6 +78,10 @@ impl File {
         Ok(File { handle })
     }
 
+    pub fn metadata(&self) -> io::Result<Metadata> {
+        todo!()
+    }
+
     pub fn read(&self, buf: &mut [u8]) -> io::Result<usize> {
         let mut nr: DWORD = 0;
         let ret = unsafe { ReadFile(
@@ -121,5 +125,22 @@ impl File {
 impl Drop for File {
     fn drop(&mut self) {
         unsafe { CloseHandle(self.handle); }
+    }
+}
+
+pub fn metadata(_name: &OsStr) -> io::Result<Metadata> {
+    todo!()
+}
+
+#[derive(Debug)]
+pub struct ReadDir;
+
+pub fn read_dir(_name: &OsStr) -> io::Result<ReadDir> {
+    todo!()
+}
+
+impl ReadDir {
+    pub fn next_entry(&mut self) -> Option<io::Result<DirEntry>> {
+        todo!()
     }
 }

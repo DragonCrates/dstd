@@ -1,7 +1,7 @@
 use core::fmt;
 
 use crate::io::{self, Read, Write, Seek, SeekFrom};
-use crate::os_str::{OsStrBuf, TryIntoOs};
+use crate::os_str::{OsChar, OsStrBuf, TryIntoOs};
 use crate::sync::Arc;
 use crate::time::{SystemTime, TimeDelta};
 
@@ -236,10 +236,10 @@ impl DirEntry {
     /// This path is made by joining the original path to [`read_dir`] with the filename of this entry
     pub fn path(&self) -> OsStrBuf {
         let mut buf = (*self.path).clone();
-        if buf.as_chars().last().copied() != Some(b'/') {
-            buf.push(b'/');
+        if buf.as_chars().last().copied() != Some(b'/' as OsChar) {
+            buf.push(b'/' as OsChar);
         }
-        buf.push_chars(self.name.as_chars());
+        buf.push_os_str(&self.name);
         buf
     }
 }
