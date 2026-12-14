@@ -1,3 +1,5 @@
+use core::cmp::Ordering;
+
 extern crate alloc;
 use alloc::borrow::Cow;
 use alloc::vec;
@@ -34,5 +36,22 @@ pub fn to_buffer_or_owned<'a>(s: &str, buf: &'a mut [OsChar]) -> Result<Cow<'a, 
         // Safety: same as above
         let os_string = unsafe { OsString::new_unchecked(buf) };
         Ok(Cow::Owned(os_string))
+    }
+}
+
+pub fn cmp_scalar(utf16: &[u16], s: &str) -> Ordering {
+    let mut decoded = char::decode_utf16(utf16.iter().copied());
+    let mut chars = s.chars();
+
+    loop {
+        match (decoded.next(), chars.next()) {
+            (None, None) => return Ordering::Equal,
+            (Some(Ok(a)), Some(b)) => match a.cmp(&b) {
+                Ordering::Equal => continue,
+                ord => return ord,
+            },
+            (_, Some(_)) => return Ordering::Less,
+            (Some(_), _) => return Ordering::Greater,
+        }
     }
 }

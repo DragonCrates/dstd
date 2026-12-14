@@ -8,6 +8,7 @@ use core::ops::{Deref, Index};
 use core::str::Utf8Error;
 use core::num::NonZeroU8;
 use core::ops::Add;
+use core::cmp::Ordering;
 
 extern crate alloc;
 use alloc::string::FromUtf16Error;
@@ -43,6 +44,7 @@ pub type OsChar = sys::OsChar;
 /// Think of it as of a `&CStr` made of TCHARs
 // As in std, repr(transparent) is an implementation detail needed for conversion from &[u8], and is not a stable API guarantee
 #[repr(transparent)]
+#[derive(PartialEq, Eq, PartialOrd, Ord)]
 pub struct OsStr {
     inner: [OsChar],
 }
@@ -221,6 +223,18 @@ impl Index<usize> for OsStr {
     type Output = OsChar;
     fn index(&self, index: usize) -> &OsChar {
         &self.as_chars_with_nul()[index]
+    }
+}
+
+impl PartialEq<str> for OsStr {
+    fn eq(&self, rhs: &str) -> bool {
+        sys::cmp_scalar(self.as_chars(), rhs) == Ordering::Equal
+    }
+}
+
+impl PartialOrd<str> for OsStr {
+    fn partial_cmp(&self, s: &str) -> Option<Ordering> {
+        Some(sys::cmp_scalar(self.as_chars(), s))
     }
 }
 
@@ -592,6 +606,24 @@ impl OsStrBuf {
                 }
             }
             OsStrBufInner::Owned(ref mut owned) => owned.push_chars(s),
+        }
+    }
+
+    /// Appends an [`OsStr`]. This operation is infallible
+    pub fn push_os_str(&mut self, s: &OsStr) {
+        match self.inner {
+            OsStrBufInner::Stack { len, ref mut inner } => {
+                let len = len.get() as usize;
+                let newlen = len + s.len();
+                if newlen <= MAX_LEN {
+                    inner[len-1..newlen].copy_from_slice(s.as_chars_with_nul());
+                } else {
+                    let mut owned = self.as_os_str().to_os_string();
+                    owned.push_os_str(s);
+                    self.inner = OsStrBufInner::Owned(owned);
+                }
+            }
+            OsStrBufInner::Owned(ref mut owned) => owned.push_os_str(s),
         }
     }
 }
