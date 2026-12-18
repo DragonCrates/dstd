@@ -149,9 +149,14 @@ struct CustomData {
     err: Box<dyn core::error::Error + Send + Sync + 'static>,
 }
 
-// SAFETY: all fields are Send + Sync
-unsafe impl Send for CustomData {}
-unsafe impl Sync for CustomData {}
+const fn assert_send<T: Send>() {}
+const fn assert_sync<T: Sync>() {}
+const _: () = {
+    assert_send::<CustomData>();
+    assert_sync::<CustomData>();
+};
+
+// SAFETY: CustomData is Send + Sync
 unsafe impl Send for Custom {}
 unsafe impl Sync for Custom {}
 
