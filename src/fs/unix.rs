@@ -2,7 +2,7 @@ use core::ffi::{c_int, c_char, c_void};
 use core::ptr::addr_of;
 
 use crate::io::{self, Error, SeekFrom};
-use crate::os_str::{OsStr, OsStrBuf};
+use crate::os_str::{OsChar, OsStr, OsStrBuf};
 use crate::sys::libc::Fd;
 use crate::sys::libc::fcntl::{self, open};
 use crate::sys::libc::unistd::{read, write, lseek, close};
@@ -87,7 +87,7 @@ impl Drop for File {
 
 pub fn metadata(name: &OsStr) -> io::Result<Metadata> {
     let mut s = stat64::default();
-    let ret = unsafe { stat64(name.as_ptr(), &mut s) };
+    let ret = unsafe { stat64(name.as_ptr() as *const c_char, &mut s) };
     if ret == -1 { return Err(Error::last_os_error()); }
 
     Ok(Metadata {
@@ -107,7 +107,7 @@ pub struct ReadDir {
 }
 
 pub fn read_dir(name: &OsStr) -> io::Result<ReadDir> {
-    let dir = unsafe { opendir(name.as_ptr()) };
+    let dir = unsafe { opendir(name.as_ptr() as *const c_char) };
     if dir.is_null() { return Err(Error::last_os_error()); }
     Ok(ReadDir { dir })
 }
@@ -133,7 +133,7 @@ impl ReadDir {
                 is_symlink: d_type == DT_LNK,
             },
             // Take addr of dirent.d_name -> make OsStr -> turn into OsStrBuf
-            file_name: unsafe { OsStr::from_ptr(addr_of!((*dirent).d_name[0])).into() },
+            file_name: unsafe { OsStr::from_ptr(addr_of!((*dirent).d_name[0]) as *const OsChar).into() },
         }))
     }
 }
