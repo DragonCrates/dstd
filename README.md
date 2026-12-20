@@ -11,7 +11,7 @@ New types that do not exist in std:
 
 Advantages over std:
 - Much smaller binary sizes! Only 4872 bytes for helloworld, almost matches C (`aarch64-linux-android`, full lto, strip = true). Recommended for cdylib crates
-- Not prebuilt, so supports lto without nightly. Release builds in 1 second on a phone
+- Not prebuilt, so supports any optimization level fully. Release builds in 1 second on a phone
 
 Disadvantages:
 - ALPHA QUALITY SOFTWATE. May contain terrible bugs which otherwise wouldn't happen on std
