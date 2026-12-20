@@ -10,10 +10,7 @@ pub type gid_t = u32;
 crate::block! {
     pub type dev_t = u64;
     pub type mode_t = u32;
-    pub type ino_t = u64;
     pub type ino64_t = u64;
-    pub type blkcnt_t = i64;
-    pub type off_t = i64;
     pub type off64_t = i64;
 }
 

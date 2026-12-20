@@ -4,8 +4,11 @@ use crate::sys::libc::time::timespec;
 
 #[cfg(target_arch = "x86_64")]
 crate::block! {
+    type ino_t = u64;
     type nlink_t = u64;
-    pub type blksize_t = c_long;
+    type off_t = i64;
+    type blksize_t = c_long;
+    type blkcnt_t = i64;
 
     #[repr(C)]
     pub struct stat64 {
