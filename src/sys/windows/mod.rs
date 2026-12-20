@@ -19,3 +19,5 @@ pub mod stringapiset;
 pub mod winnls;
 pub mod sysinfoapi;
 pub mod processthreadsapi;
+pub mod time;
+pub mod profileapi;

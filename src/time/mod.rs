@@ -1,6 +1,5 @@
 //! Time functions
 
-use core::ffi::{c_int, c_long, c_char};
 use core::ops::{Add, Sub};
 
 #[cfg(windows)]
@@ -75,23 +74,21 @@ impl SystemTime {
 
     /// Formats this time, using global timezone
     pub fn to_global(&self) -> Option<FormatTime> {
-        let tm = sys::gmtime(self.as_unix())?;
-        Some(FormatTime::from_tm(tm))
+        sys::gmtime(self.as_unix())
     }
 
     /// Formats this time, using local timezone
     pub fn to_local(&self) -> Option<FormatTime> {
-        let tm = sys::localtime(self.as_unix())?;
-        Some(FormatTime::from_tm(tm))
+        sys::localtime(self.as_unix())
     }
 
-    /// Returns unix timestamp (`time_t`)
-    pub fn as_unix(&self) -> time_t {
+    /// Returns unix timestamp ("time_t")
+    pub fn as_unix(&self) -> i64 {
         self.time.as_secs()
     }
 
     /// Constructs `SystemTime` from a unix timestamp
-    pub fn from_unix(time: time_t) -> SystemTime {
+    pub fn from_unix(time: i64) -> SystemTime {
         SystemTime { time: TimeDelta::from_secs(time) }
     }
 
@@ -159,6 +156,36 @@ impl TimeDelta {
     }
 }
 
+impl Add for TimeDelta {
+    type Output = TimeDelta;
+    fn add(self, rhs: TimeDelta) -> TimeDelta {
+        let mut out = TimeDelta {
+            secs: self.secs.saturating_add(rhs.secs),
+            nanos: self.nanos + rhs.nanos,
+        };
+        if out.nanos >= 1_000_000_000 {
+            out.secs += 1;
+            out.nanos -= 1_000_000_000;
+        }
+        out
+    }
+}
+
+impl Sub for TimeDelta {
+    type Output = TimeDelta;
+    fn sub(self, rhs: TimeDelta) -> TimeDelta {
+        let mut out = TimeDelta {
+            secs: self.secs.saturating_sub(rhs.secs) - 1,
+            nanos: self.nanos + 1_000_000_000 - rhs.nanos,
+        };
+        if out.nanos >= 1_000_000_000 {
+            out.secs += 1;
+            out.nanos -= 1_000_000_000;
+        }
+        out
+    }
+}
+
 /// Formatted time structure
 #[derive(Default, Debug, Clone, Copy, PartialEq, Eq)]
 pub struct FormatTime {
@@ -188,52 +215,7 @@ impl FormatTime {
         let time = TimeDelta::from_secs(hms + ymd - self.tz_offset as i64);
         SystemTime { time }
     }
-
-    #[allow(clippy::unnecessary_cast)]
-    fn from_tm(tm: Tm) -> FormatTime {
-        FormatTime {
-            year: tm.tm_year + 1900,
-            mon: tm.tm_mon as u8,
-            day: tm.tm_mday as u8,
-            hour: tm.tm_hour as u8,
-            min: tm.tm_min as u8,
-            sec: tm.tm_sec as u8,
-            weekday: tm.tm_wday as u8,
-            tz_offset: tm.tm_gmtoff as i32,
-        }
-    }
 }
-
-#[derive(Default, Debug, Clone, Copy)]
-#[repr(C)]
-pub(crate) struct Tm {
-    /// [0, 60] Seconds
-    pub tm_sec: c_int,
-    /// [0, 59] Minutes
-    pub tm_min: c_int,
-    /// [0, 23] Hour
-    pub tm_hour: c_int,
-    /// [1, 31] Day of the month
-    pub tm_mday: c_int,
-    /// [0, 11] Month (January = 0)
-    pub tm_mon: c_int,
-    /// Year minus 1900
-    pub tm_year: c_int,
-    /// [0, 6] Day of the week (Sunday = 0)
-    pub tm_wday: c_int,
-    /// [0, 365] Day of the year (Jan/01 = 0)
-    pub tm_yday: c_int,
-    /// Daylight savings flag
-    pub tm_isdst: c_int,
-    /// Seconds East of UTC
-    pub tm_gmtoff: c_long,
-    /// Timezone abbreviation
-    pub tm_zone: *const c_char,
-}
-
-/// 64-bit signed integer that represents a Unix timestamp
-#[allow(non_camel_case_types)]
-pub type time_t = i64;
 
 pub(crate) fn sleep(dur: TimeDelta) {
     sys::sleep(dur);

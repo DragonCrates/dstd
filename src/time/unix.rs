@@ -1,90 +1,15 @@
 use core::ptr;
-use core::ffi::{c_int, c_long};
+use core::ffi::c_long;
 use core::ops::{Add, Sub};
 
-use super::{time_t, Tm, TimeDelta};
+use super::{TimeDelta, FormatTime};
 use crate::io::Error;
 use crate::sys::libc::errno;
+use crate::sys::libc::time::*;
 
-#[cfg(any(target_os = "linux", target_os = "android"))]
-crate::block! {
-    /// Clock ID for the clock and timer functions
-    #[allow(non_camel_case_types)]
-    type clockid_t = c_int;
-    const CLOCK_REALTIME: clockid_t = 0;
-    const CLOCK_MONOTONIC: clockid_t = 1;
-    const TIMER_ABSTIME: c_int = 0x01;
-}
-
-unsafe extern "C" {
-    /// Retrieve the time of the specified clock clockid
-    fn clock_gettime(clockid: clockid_t, tp: *mut timespec) -> c_int;
-    /// High-resolution sleep with specifiable clock
-    fn clock_nanosleep(
-        clockid: clockid_t,
-        flags: c_int,
-        t: *const timespec,
-        remain: *mut timespec,
-    ) -> c_int;
-    /// Converts the calendar time timep to broken-down time representation, expressed in Coordinated Universal Time (UTC)
-    pub fn gmtime_r(timep: *const time_t, result: *mut Tm) -> *mut Tm;
-    /// Converts the calendar time timep to broken-down time representation, expressed relative to the user's specified timezone
-    pub fn localtime_r(timep: *const time_t, result: *mut Tm) -> *mut Tm;
-}
-
-// Ord is OK as long as our timespec is normalized
-#[derive(Default, Debug, Clone, Copy, Hash, PartialEq, Eq, PartialOrd, Ord)]
-#[repr(C)]
-pub struct timespec {
-    tv_sec: time_t,
-    tv_nsec: c_long,
-}
-
-impl timespec {
-    pub fn from_duration(dur: TimeDelta) -> timespec {
-        timespec {
-            tv_sec: dur.as_secs(),
-            tv_nsec: dur.subsec_nanos() as c_long,
-        }
-    }
-
-    pub fn to_duration(self) -> TimeDelta {
-        TimeDelta::new(self.tv_sec, self.tv_nsec as u32)
-    }
-}
-
-impl Add for timespec {
-    type Output = timespec;
-    fn add(self, rhs: timespec) -> timespec {
-        let mut out = timespec {
-            tv_sec: self.tv_sec.saturating_add(rhs.tv_sec),
-            tv_nsec: self.tv_nsec + rhs.tv_nsec,
-        };
-        if out.tv_nsec >= 1_000_000_000 {
-            out.tv_sec += 1;
-            out.tv_nsec -= 1_000_000_000;
-        }
-        out
-    }
-}
-
-impl Sub for timespec {
-    type Output = timespec;
-    fn sub(self, rhs: timespec) -> timespec {
-        let mut out = timespec {
-            tv_sec: self.tv_sec.saturating_sub(rhs.tv_sec),
-            tv_nsec: self.tv_nsec - rhs.tv_nsec,
-        };
-        if out.tv_nsec < 0 {
-            out.tv_sec -= 1;
-            out.tv_nsec += 1_000_000_000;
-        }
-        out
-    }
-}
-
+// TimeDelta is equal to a timespec
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub struct Instant(timespec);
+pub struct Instant(TimeDelta);
 
 impl Instant {
     pub fn now() -> Instant {
@@ -94,46 +19,59 @@ impl Instant {
             &mut out, // tp
         ) };
         assert!(ret != -1, "clock_gettime failed: {}", Error::last_os_error());
-        Instant(out)
+        Instant(TimeDelta::new_normalized(out.tv_sec, out.tv_nsec as u32))
     }
 
     pub fn duration_since(&self, earlier: Instant) -> TimeDelta {
-        (self.0 - earlier.0).to_duration()
+        self.0 - earlier.0
     }
 }
 
 impl Add<TimeDelta> for Instant {
     type Output = Instant;
     fn add(self, rhs: TimeDelta) -> Instant {
-        Instant(self.0 + timespec::from_duration(rhs))
+        Instant(self.0 + rhs)
     }
 }
 
 impl Sub<TimeDelta> for Instant {
     type Output = Instant;
     fn sub(self, rhs: TimeDelta) -> Instant {
-        Instant(self.0 - timespec::from_duration(rhs))
+        Instant(self.0 - rhs)
     }
 }
 
-pub fn gmtime(time: time_t) -> Option<Tm> {
-    let mut tm = Tm::default();
+fn tm_to_formattime(tm: tm) -> FormatTime {
+    FormatTime {
+        year: tm.tm_year + 1900,
+        mon: tm.tm_mon as u8,
+        day: tm.tm_mday as u8,
+        hour: tm.tm_hour as u8,
+        min: tm.tm_min as u8,
+        sec: tm.tm_sec as u8,
+        weekday: tm.tm_wday as u8,
+        tz_offset: tm.tm_gmtoff as i32,
+    }
+}
+
+pub fn gmtime(time: i64) -> Option<FormatTime> {
+    let mut tm = tm::default();
     let ret = unsafe { gmtime_r(
         &time, // timep
         &mut tm, // result
     ) };
     if ret.is_null() { return None; }
-    Some(tm)
+    Some(tm_to_formattime(tm))
 }
 
-pub fn localtime(time: time_t) -> Option<Tm> {
-    let mut tm = Tm::default();
+pub fn localtime(time: i64) -> Option<FormatTime> {
+    let mut tm = tm::default();
     let ret = unsafe { localtime_r(
         &time, // timep
         &mut tm, // result
     ) };
     if ret.is_null() { return None; }
-    Some(tm)
+    Some(tm_to_formattime(tm))
 }
 
 pub fn sleep(dur: TimeDelta) {
@@ -146,7 +84,11 @@ pub fn sleep(dur: TimeDelta) {
     }
 
     let start = Instant::now().0;
-    let end = start + timespec::from_duration(dur);
+    let end = start + dur;
+    let end = timespec {
+        tv_sec: end.as_secs(),
+        tv_nsec: end.subsec_nanos() as c_long,
+    };
     loop {
         let res = unsafe { clock_nanosleep(
             CLOCK_MONOTONIC, // clockid

@@ -1,34 +1,12 @@
 use core::sync::atomic::{AtomicI64, Ordering};
-use core::ffi::c_long;
 use core::ops::{Add, Sub};
+use core::ffi::c_long;
 
 use crate::sys::windows::minwindef::*;
 use crate::sys::windows::minwinbase::*;
-use crate::sys::windows::corecrt::errno_t;
-use super::{time_t, Tm, TimeDelta};
-
-unsafe extern "system" {
-    /// Retrieves the current value of the performance counter
-    fn QueryPerformanceCounter(
-        /* [out] */ lpPerformanceCount: *mut LARGE_INTEGER
-    ) -> BOOL;
-    /// Retrieves the frequency of the performance counter
-    fn QueryPerformanceFrequency(
-        /* [out] */ lpFrequency: *mut LARGE_INTEGER
-    ) -> BOOL;
-    /// Converts a time_t time value to a tm structure
-    fn _gmtime64_s(tmDest: *mut Tm, sourceTime: *const time_t) -> errno_t;
-    /// Converts a time value and corrects for the local time zone
-    fn _localtime64_s(tmDest: *mut Tm, sourceTime: *const time_t) -> errno_t;
-    /// Retrieves the difference in seconds between coordinated universal time (UTC) and local time
-    fn _get_timezone(seconds: *mut c_long) -> errno_t;
-    /// Retrieves the number of seconds to add to the standard timezone to get the daylight savings version
-    fn _get_dstbias(seconds: *mut c_long) -> errno_t;
-    /// Retrieves the current system date and time. The information is in Coordinated Universal Time (UTC) format.
-    fn GetSystemTimeAsFileTime(
-        /* [out] */ lpSystemTimeAsFileTime: LPFILETIME
-    );
-}
+use crate::sys::windows::profileapi::*;
+use crate::sys::windows::time::*;
+use super::{TimeDelta, FormatTime};
 
 static FREQ: AtomicI64 = AtomicI64::new(0);
 /// Returns number of ticks per second for QPC
@@ -93,22 +71,36 @@ impl Sub<TimeDelta> for Instant {
     }
 }
 
-pub fn gmtime(time: time_t) -> Option<Tm> {
-    unsafe {
-        let mut tm = Tm::default();
-        let ret = _gmtime64_s(&mut tm, &time);
-        if ret != 0 { return None; }
-        Some(tm)
+fn tm_to_formattime(tm: tm, gmtoff: c_long) -> FormatTime {
+    FormatTime {
+        year: tm.tm_year + 1900,
+        mon: tm.tm_mon as u8,
+        day: tm.tm_mday as u8,
+        hour: tm.tm_hour as u8,
+        min: tm.tm_min as u8,
+        sec: tm.tm_sec as u8,
+        weekday: tm.tm_wday as u8,
+        tz_offset: gmtoff as i32,
     }
 }
 
-pub fn localtime(time: time_t) -> Option<Tm> {
+// TODO: these functions use crt. Should be replaced with winapi
+pub fn gmtime(time: i64) -> Option<FormatTime> {
     unsafe {
-        let mut tm = Tm::default();
-        let ret = _localtime64_s(&mut tm, &time);
+        let mut t = tm::default();
+        let ret = _gmtime64_s(&mut t, &time);
+        if ret != 0 { return None; }
+        Some(tm_to_formattime(t, 0))
+    }
+}
+
+pub fn localtime(time: time_t) -> Option<FormatTime> {
+    unsafe {
+        let mut t = tm::default();
+        let ret = _localtime64_s(&mut t, &time);
         if ret != 0 { return None; }
 
-        // Retrieve tm_gmtoff (windows does not have this field)
+        // Retrieve gmtoff
         let mut gmtoff = 0;
         let ret = _get_timezone(&mut gmtoff);
         if ret != 0 { return None; }
@@ -116,8 +108,7 @@ pub fn localtime(time: time_t) -> Option<Tm> {
         let ret = _get_dstbias(&mut dstbias);
         if ret != 0 { return None; }
         // `_get_timezone` returns seconds WEST of UTC, and `tm_gmtoff` is seconds EAST of UTC. So, make it negative
-        tm.tm_gmtoff = -(gmtoff + dstbias);
-        Some(tm)
+        Some(tm_to_formattime(t, -(gmtoff + dstbias)))
     }
 }
 
