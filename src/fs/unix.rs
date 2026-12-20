@@ -55,7 +55,7 @@ impl File {
                 is_symlink: (s.st_mode & S_IFMT) == S_IFLNK,
             },
             size: s.st_size as u64,
-            modified: TimeDelta::new(s.st_mtime, s.st_mtime_nsec as u32),
+            modified: TimeDelta::new(s.st_mtime(), s.st_mtime_nsec() as u32),
         })
     }
 
@@ -97,7 +97,7 @@ pub fn metadata(name: &OsStr) -> io::Result<Metadata> {
             is_symlink: (s.st_mode & S_IFMT) == S_IFLNK,
         },
         size: s.st_size as u64,
-        modified: TimeDelta::new(s.st_mtime, s.st_mtime_nsec as u32),
+        modified: TimeDelta::new(s.st_mtime(), s.st_mtime_nsec() as u32),
     })
 }
 

@@ -25,3 +25,8 @@ pub struct stat64 {
     __unused4: Padding<c_uint>,
     __unused5: Padding<c_uint>,
 }
+
+impl stat64 {
+    pub fn st_mtime(&self) -> time_t { self.st_mtime }
+    pub fn st_mtime_nsec(&self) -> c_long { self.st_mtime_nsec }
+}
