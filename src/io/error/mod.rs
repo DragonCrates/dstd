@@ -263,6 +263,33 @@ mod tests {
     }
 
     #[test]
+    fn custom_error_drops_inner() {
+        use core::sync::atomic::{AtomicUsize, Ordering};
+
+        static DROP_COUNT: AtomicUsize = AtomicUsize::new(0);
+
+        #[derive(Debug)]
+        struct DropTracker;
+        impl core::fmt::Display for DropTracker {
+            fn fmt(&self, f: &mut core::fmt::Formatter) -> core::fmt::Result {
+                f.write_str("drop tracker")
+            }
+        }
+        impl core::error::Error for DropTracker {}
+        impl Drop for DropTracker {
+            fn drop(&mut self) {
+                DROP_COUNT.fetch_add(1, Ordering::SeqCst);
+            }
+        }
+
+        let e = Error::new(ErrorKind::Other, DropTracker);
+        assert_eq!(DROP_COUNT.load(Ordering::SeqCst), 0);
+
+        drop(e);
+        assert_eq!(DROP_COUNT.load(Ordering::SeqCst), 1);
+    }
+
+    #[test]
     fn error_debug_display() {
         use alloc::format;
         let e = Error::simple(ErrorKind::NotFound);
