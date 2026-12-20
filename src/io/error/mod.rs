@@ -2,9 +2,6 @@ use core::fmt::{self, Debug, Display};
 use core::str::Utf8Error;
 use core::ptr::NonNull;
 
-extern crate alloc;
-use alloc::boxed::Box;
-
 use crate::os_str::OsStrError;
 
 #[cfg(windows)]
@@ -25,6 +22,8 @@ mod kind;
 pub use kind::ErrorKind;
 mod repr;
 use repr::Repr;
+mod custom_data;
+use custom_data::CustomData;
 
 /// Raw OS error type. `c_int` on Linux and `DWORD` on Windows
 pub type RawError = sys::RawError;
@@ -61,7 +60,7 @@ impl Error {
             ErrorData::Os(os) => sys::os_to_errorkind(os),
             ErrorData::Simple(kind) => kind,
             ErrorData::SimpleMessage(msg) => msg.kind,
-            ErrorData::Custom(custom) => custom.get().kind,
+            ErrorData::Custom(custom) => custom.get_kind(),
         }
     }
 
@@ -93,14 +92,7 @@ impl Error {
     where
         E: core::error::Error + Send + Sync + 'static
     {
-        let custom_data = CustomData {
-            kind,
-            err: Box::new(err),
-        };
-        let boxed = Box::new(custom_data);
-        let custom_ptr = Box::into_raw(boxed);
-        let custom_nonnull = unsafe { NonNull::new_unchecked(custom_ptr) };
-        let custom = Custom(custom_nonnull);
+        let custom = Custom(CustomData::new(kind, err));
         let repr = Repr::new_custom(custom);
         Error { repr }
     }
@@ -122,10 +114,7 @@ impl Drop for Error {
     #[allow(clippy::single_match)]
     fn drop(&mut self) {
         match self.repr.decode() {
-            ErrorData::Custom(custom) => {
-                let boxed = unsafe { Box::from_raw(custom.0.as_ptr()) };
-                drop(boxed);
-            }
+            ErrorData::Custom(custom) => unsafe { CustomData::drop(custom.0) },
             _ => {}
         }
     }
@@ -144,25 +133,18 @@ pub(crate) struct SimpleMessage {
 }
 
 struct Custom(NonNull<CustomData>);
-struct CustomData {
-    kind: ErrorKind,
-    err: Box<dyn core::error::Error + Send + Sync + 'static>,
-}
-
-const fn assert_send<T: Send>() {}
-const fn assert_sync<T: Sync>() {}
-const _: () = {
-    assert_send::<CustomData>();
-    assert_sync::<CustomData>();
-};
 
 // SAFETY: CustomData is Send + Sync
 unsafe impl Send for Custom {}
 unsafe impl Sync for Custom {}
 
 impl Custom {
-    fn get(&self) -> &CustomData {
-        unsafe { self.0.as_ref() }
+    fn get_err(&self) -> &(dyn core::error::Error + Send + Sync + 'static) {
+        unsafe { &*CustomData::get(self.0) }
+    }
+
+    fn get_kind(&self) -> ErrorKind {
+        unsafe { CustomData::kind(self.0) }
     }
 }
 
@@ -180,7 +162,7 @@ impl Debug for Error {
                 .field("kind", &msg.kind)
                 .field("message", &msg.msg)
                 .finish(),
-            ErrorData::Custom(custom) => Debug::fmt(&custom.get().err, f),
+            ErrorData::Custom(custom) => Debug::fmt(&custom.get_err(), f),
         }
     }
 }
@@ -191,7 +173,7 @@ impl Display for Error {
             ErrorData::Os(errno) => f.write_str(&sys::strerror(errno)),
             ErrorData::Simple(kind) => Display::fmt(&kind, f),
             ErrorData::SimpleMessage(msg) => f.write_str(msg.msg),
-            ErrorData::Custom(custom) => Display::fmt(&custom.get().err, f),
+            ErrorData::Custom(custom) => Display::fmt(&custom.get_err(), f),
         }
     }
 }
@@ -233,6 +215,7 @@ pub(crate) use const_error;
 
 #[cfg(test)]
 mod tests {
+    extern crate alloc;
     use super::*;
 
     #[test]
