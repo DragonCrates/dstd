@@ -39,7 +39,6 @@ crate::block! {
             if !is_win7() {
                 SetConsoleCP(CP_UTF8);
                 SetConsoleOutputCP(CP_UTF8);
-                crate::println!("Enabled UTF-8 console");
             }
         }
     }
