@@ -65,9 +65,8 @@ impl CustomData {
     pub unsafe fn kind(this: NonNull<CustomData>) -> ErrorKind {
         // Access kind field directly, without touching the rest of the structure
         unsafe {
-            let kind_field = ptr::addr_of!((*this.as_ptr()).kind);
-            let kind = *kind_field;
-            kind
+            let kind = ptr::addr_of!((*this.as_ptr()).kind);
+            *kind
         }
     }
 

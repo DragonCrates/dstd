@@ -62,8 +62,8 @@ impl BufRead for BufferedStdin {
         self.0.fill_buf()
     }
 
-    fn consume(&mut self, amt: usize) {
-        self.0.consume(amt);
+    fn consume(&mut self, amount: usize) {
+        self.0.consume(amount);
     }
 }
 
